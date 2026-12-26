@@ -1,0 +1,283 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened security primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'sagynadylbek@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidTimeSlot(val) {
+      return val is string && val in ['10:30', '14:00', '16:30'];
+    }
+
+    function isValidPartyZone(val) {
+      return val is string && val in ['dschungel', 'piraten', 'baumhaus', 'safari'];
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'bookingCode',
+          'ownerId',
+          'slotKey',
+          'date',
+          'timeSlot',
+          'partyZone',
+          'childrenCount',
+          'adultsCount',
+          'cake',
+          'extra',
+          'mealNuggets',
+          'mealSchnitzel',
+          'mealSpaghetti',
+          'totalPrice',
+          'parentName',
+          'email',
+          'phone',
+          'childName',
+          'childAge',
+          'notes',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'bookingCode',
+          'ownerId',
+          'slotKey',
+          'date',
+          'timeSlot',
+          'partyZone',
+          'childrenCount',
+          'adultsCount',
+          'cake',
+          'extra',
+          'mealNuggets',
+          'mealSchnitzel',
+          'mealSpaghetti',
+          'totalPrice',
+          'parentName',
+          'email',
+          'phone',
+          'childName',
+          'childAge',
+          'notes',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.bookingCode is string && data.bookingCode.size() >= 6 && data.bookingCode.size() <= 32 && data.bookingCode.matches('^MP-[A-Z0-9-]+$')
+        && isValidId(data.ownerId)
+        && data.slotKey is string && data.slotKey.size() >= 10 && data.slotKey.size() <= 64 && data.slotKey.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidIsoDate(data.date)
+        && isValidTimeSlot(data.timeSlot)
+        && isValidPartyZone(data.partyZone)
+        && data.childrenCount is int && data.childrenCount >= 6 && data.childrenCount <= 20
+        && data.adultsCount is int && data.adultsCount >= 2 && data.adultsCount <= 10
+        && data.cake is string && data.cake in ['sacher', 'strawberry']
+        && data.extra is string && data.extra in ['ropes', 'ecart']
+        && data.mealNuggets is int && data.mealNuggets >= 0 && data.mealNuggets <= 30
+        && data.mealSchnitzel is int && data.mealSchnitzel >= 0 && data.mealSchnitzel <= 30
+        && data.mealSpaghetti is int && data.mealSpaghetti >= 0 && data.mealSpaghetti <= 30
+        && data.totalPrice is number && data.totalPrice >= 140 && data.totalPrice <= 2000
+        && data.parentName is string && data.parentName.size() >= 2 && data.parentName.size() <= 100
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 150 && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$')
+        && data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 40
+        && data.childName is string && data.childName.size() >= 1 && data.childName.size() <= 60
+        && data.childAge is int && data.childAge >= 1 && data.childAge <= 16
+        && data.notes is string && data.notes.size() <= 500
+        && data.status is string && data.status in ['confirmed', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSlotReservation(data) {
+      return data.keys().hasAll([
+          'bookingId',
+          'ownerId',
+          'date',
+          'timeSlot',
+          'partyZone',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'bookingId',
+          'ownerId',
+          'date',
+          'timeSlot',
+          'partyZone',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.bookingId) && data.bookingId.size() >= 6
+        && isValidId(data.ownerId)
+        && isValidIsoDate(data.date)
+        && isValidTimeSlot(data.timeSlot)
+        && isValidPartyZone(data.partyZone)
+        && data.status is string && data.status in ['reserved', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. PII-protected birthday party bookings
+    match /bookings/{bookingId} {
+      allow get: if isVerifiedUser()
+        && isValidId(bookingId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow list: if isVerifiedUser()
+        && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().bookingCode == bookingId
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'confirmed'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/slotReservations/$(incoming().slotKey))
+        && getAfter(/databases/$(database)/documents/slotReservations/$(incoming().slotKey)).data.bookingId == bookingId
+        && getAfter(/databases/$(database)/documents/slotReservations/$(incoming().slotKey)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/slotReservations/$(incoming().slotKey)).data.status == 'reserved';
+
+      allow update: if isVerifiedUser()
+        && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().bookingCode == existing().bookingCode
+        && incoming().slotKey == existing().slotKey
+        && incoming().date == existing().date
+        && incoming().timeSlot == existing().timeSlot
+        && incoming().partyZone == existing().partyZone
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerId == request.auth.uid
+            && existing().status != 'cancelled'
+            && (
+              // Action: Cancel booking (must also cancel matching slot reservation atomically)
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                && incoming().status == 'cancelled'
+                && getAfter(/databases/$(database)/documents/slotReservations/$(existing().slotKey)).data.status == 'cancelled'
+              )
+              ||
+              // Action: Adjust party package options before party date
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'childrenCount',
+                  'adultsCount',
+                  'cake',
+                  'extra',
+                  'mealNuggets',
+                  'mealSchnitzel',
+                  'mealSpaghetti',
+                  'totalPrice',
+                  'notes',
+                  'updatedAt'
+                ])
+                && incoming().status == existing().status
+              )
+            )
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // 2. Public PII-free slot availability locks
+    match /slotReservations/{slotKey} {
+      allow get: if isValidId(slotKey);
+
+      allow list: if resource.data.status == 'reserved';
+
+      allow create: if isVerifiedUser()
+        && isValidId(slotKey)
+        && isValidSlotReservation(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'reserved'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId))
+        && getAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.slotKey == slotKey;
+
+      allow update: if isVerifiedUser()
+        && isValidId(slotKey)
+        && isValidSlotReservation(incoming())
+        && incoming().date == existing().date
+        && incoming().timeSlot == existing().timeSlot
+        && incoming().partyZone == existing().partyZone
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            // Action: Owner cancels active reservation
+            existing().status == 'reserved'
+            && existing().ownerId == request.auth.uid
+            && incoming().ownerId == existing().ownerId
+            && incoming().bookingId == existing().bookingId
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && getAfter(/databases/$(database)/documents/bookings/$(existing().bookingId)).data.status == 'cancelled'
+          )
+          || (
+            // Action: Re-reserve a previously cancelled slot atomically with a new booking
+            existing().status == 'cancelled'
+            && incoming().status == 'reserved'
+            && incoming().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['bookingId', 'ownerId', 'status', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId))
+            && getAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.ownerId == request.auth.uid
+            && getAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.slotKey == slotKey
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // 3. Staff admin registry (read-only from client)
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Monki Park Wien",
+  "description": "1. Premium Indoor-Spielplatz in Wien – Hochseilklettergarten, E-Go-Karts, Kleinkindbereich und unvergessliche Kindergeburtstage in der Millennium City.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

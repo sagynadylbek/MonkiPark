@@ -1,0 +1,252 @@
+{
+  "entities": {
+    "BirthdayBooking": {
+      "title": "BirthdayBooking",
+      "description": "A confirmed or cancelled Monki Park birthday party reservation containing package configuration and parent contact PII.",
+      "type": "object",
+      "properties": {
+        "bookingCode": {
+          "type": "string",
+          "description": "Human-readable Monki Park reservation reference (e.g. MP-20270116-4821).",
+          "minLength": 6,
+          "maxLength": 32,
+          "pattern": "^MP-[A-Z0-9-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the parent who created the booking.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slotKey": {
+          "type": "string",
+          "description": "Deterministic key linking to /slotReservations/{slotKey} (YYYY-MM-DD_HHMM_zone).",
+          "minLength": 10,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "description": "Party date in ISO format YYYY-MM-DD.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "timeSlot": {
+          "type": "string",
+          "description": "Reserved starting time slot.",
+          "enum": ["10:30", "14:00", "16:30"]
+        },
+        "partyZone": {
+          "type": "string",
+          "description": "Selected themed birthday area inside Monki Park.",
+          "enum": ["dschungel", "piraten", "baumhaus", "safari"]
+        },
+        "childrenCount": {
+          "type": "integer",
+          "description": "Number of party children (6 to 20)."
+        },
+        "adultsCount": {
+          "type": "integer",
+          "description": "Number of accompanying adults (2 to 10)."
+        },
+        "cake": {
+          "type": "string",
+          "description": "Included birthday cake choice.",
+          "enum": ["sacher", "strawberry"]
+        },
+        "extra": {
+          "type": "string",
+          "description": "Included per-child action extra.",
+          "enum": ["ropes", "ecart"]
+        },
+        "mealNuggets": {
+          "type": "integer",
+          "description": "Number of Chicken Nuggets & Pommes portions (0 to 30)."
+        },
+        "mealSchnitzel": {
+          "type": "integer",
+          "description": "Number of Kinderschnitzel & Pommes portions (0 to 30)."
+        },
+        "mealSpaghetti": {
+          "type": "integer",
+          "description": "Number of Spaghetti Bolognese portions (0 to 30)."
+        },
+        "totalPrice": {
+          "type": "number",
+          "description": "Calculated total price in EUR."
+        },
+        "parentName": {
+          "type": "string",
+          "description": "Full name of the booking parent or guardian.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Contact email address for booking confirmation.",
+          "minLength": 5,
+          "maxLength": 150
+        },
+        "phone": {
+          "type": "string",
+          "description": "Reachable telephone number for the party day.",
+          "minLength": 7,
+          "maxLength": 40
+        },
+        "childName": {
+          "type": "string",
+          "description": "First name of the birthday child.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "childAge": {
+          "type": "integer",
+          "description": "Age the birthday child is turning (1 to 16)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional allergy or special seating notes.",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "description": "Reservation lifecycle status.",
+          "enum": ["confirmed", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "bookingCode",
+        "ownerId",
+        "slotKey",
+        "date",
+        "timeSlot",
+        "partyZone",
+        "childrenCount",
+        "adultsCount",
+        "cake",
+        "extra",
+        "mealNuggets",
+        "mealSchnitzel",
+        "mealSpaghetti",
+        "totalPrice",
+        "parentName",
+        "email",
+        "phone",
+        "childName",
+        "childAge",
+        "notes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SlotReservation": {
+      "title": "SlotReservation",
+      "description": "Public, PII-free slot availability lock preventing double-bookings for a specific date, time slot, and party zone.",
+      "type": "object",
+      "properties": {
+        "bookingId": {
+          "type": "string",
+          "description": "ID of the linked /bookings/{bookingId} document.",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the reservation holder.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "description": "Party date in ISO format YYYY-MM-DD.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "timeSlot": {
+          "type": "string",
+          "description": "Reserved starting time slot.",
+          "enum": ["10:30", "14:00", "16:30"]
+        },
+        "partyZone": {
+          "type": "string",
+          "description": "Reserved themed birthday area.",
+          "enum": ["dschungel", "piraten", "baumhaus", "safari"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Slot availability status.",
+          "enum": ["reserved", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "bookingId",
+        "ownerId",
+        "date",
+        "timeSlot",
+        "partyZone",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized Monki Park staff administrators allowed to oversee all birthday bookings.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Staff role identifier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/BirthdayBooking" },
+      "description": "PII-protected birthday party reservations accessible strictly to the booking owner or Monki Park admins."
+    },
+    "/slotReservations/{slotKey}": {
+      "schema": { "$ref": "#/entities/SlotReservation" },
+      "description": "Public PII-free slot locks ensuring deterministic double-booking prevention and live calendar availability."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Server-managed staff administrator registry."
+    }
+  }
+}
